@@ -50,7 +50,7 @@
  <DockPanel Grid.Row="2" Margin="0,10,0,-3"><Button Name="Model" Foreground="{DynamicResource Subtle}" FontSize="12" Padding="4,4" HorizontalAlignment="Left" MaxWidth="220"><TextBlock Name="ModelLabel" Style="{StaticResource Sub}" FontSize="12" TextTrimming="CharacterEllipsis" Text="本地指令 · 设置模型"/></Button><TextBlock Name="Hotkey" FontSize="12" Foreground="{DynamicResource Subtle}" Text="Ctrl + Alt + F  唤起" HorizontalAlignment="Right"/></DockPanel>
  </Grid>
  <Grid Name="Prefs" Grid.Row="1" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
- <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="1,0,6,5">
+ <ScrollViewer Name="PrefsScroll" VerticalScrollBarVisibility="Auto"><StackPanel Margin="1,0,6,5">
  <TextBlock Text="任务模型" FontWeight="SemiBold" Margin="0,0,0,7"/><ComboBox Name="Vendor"/>
  <StackPanel Name="AI"><TextBlock Style="{StaticResource Label}" Text="模型 ID（需支持图像）"/><Border Style="{StaticResource Field}"><TextBox Name="ModelId" MaxLength="160"/></Border>
  <StackPanel Name="AddressBox"><TextBlock Style="{StaticResource Label}" Text="接口地址（Base URL）"/><Border Style="{StaticResource Field}"><TextBox Name="Address" MaxLength="400"/></Border></StackPanel>
@@ -59,7 +59,22 @@
  <Border Height="1" Background="{DynamicResource Rule}" Margin="0,15,0,12"/>
  <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Style="{StaticResource Sub}" Text="任务超时" Margin="1,0,0,6"/><ComboBox Name="Limit"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Sub}" Text="界面外观" Margin="1,0,0,6"/><ComboBox Name="Theme"/></StackPanel></Grid>
  <CheckBox Name="Keep" Margin="1,16,0,0" Foreground="{DynamicResource Ink}" VerticalContentAlignment="Center" Content="加密保存最近 30 条任务记录"/>
- <TextBlock Style="{StaticResource Sub}" Margin="1,10,0,2" Text="语音使用 Windows 本机识别。密钥和保存的任务记录仅当前 Windows 账户可解密。关闭记录保存会清除已存记录。"/>
+ <Border Height="1" Background="{DynamicResource Rule}" Margin="0,15,0,12"/>
+ <TextBlock Text="偏好与备注" FontWeight="SemiBold" Margin="0,0,0,4"/>
+ <TextBlock Style="{StaticResource Sub}" Text="模型做任务时会参考这些偏好，但不改变安全规则，也不会跳过确认。仅在选择目标应用时生效，整屏模式不附带。"/>
+ <TextBlock Style="{StaticResource Label}" Text="全局偏好（每行一条，最多 5 条）"/>
+ <Border Style="{StaticResource Field}" Height="Auto" Padding="10,6"><Grid>
+  <TextBlock Name="GlobalPrompt" IsHitTestVisible="False" Style="{StaticResource Sub}" VerticalAlignment="Top" Text="例如：称呼我为小陈；回复用简体中文"/>
+  <TextBox Name="GlobalNotes" AcceptsReturn="True" TextWrapping="Wrap" MaxLines="5" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" MinHeight="46" MaxHeight="110"/>
+ </Grid></Border>
+ <TextBlock Style="{StaticResource Label}" Text="按应用备注（最多 5 条；与全局偏好合计 5 条，应用备注优先）"/>
+ <ComboBox Name="NoteApp" ToolTip="按共享范围里的进程名匹配"/>
+ <Border Style="{StaticResource Field}" Height="Auto" Padding="10,6" Margin="0,7,0,0"><Grid>
+  <TextBlock Name="AppNotePrompt" IsHitTestVisible="False" Style="{StaticResource Sub}" VerticalAlignment="Top" Text="例如：记事本里一律用简体中文署名"/>
+  <TextBox Name="AppNote" AcceptsReturn="True" TextWrapping="Wrap" MaxLines="5" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" MinHeight="46" MaxHeight="110"/>
+ </Grid></Border>
+ <TextBlock Style="{StaticResource Sub}" Margin="1,8,0,2" Text="每条不超过 200 字。偏好随任务写入会话目录供本地服务读取（仅当前账户可访问），并加密保存在设置中。"/>
+ <TextBlock Style="{StaticResource Sub}" Margin="1,10,0,2" Text="语音使用 Windows 本机识别。密钥、偏好和保存的任务记录仅当前 Windows 账户可解密。关闭记录保存会清除已存记录。"/>
  <TextBlock Style="{StaticResource Sub}" Margin="1,10,0,2" Text="Freefall Desk  ·  Windows 社区界面  /  核心 0.4.0"/>
  </StackPanel></ScrollViewer>
  <DockPanel Grid.Row="1" Margin="0,10,0,0" LastChildFill="False"><Button Name="Exit" Content="退出程序" Foreground="{DynamicResource Subtle}"/><Button Name="Save" DockPanel.Dock="Right" Content="保存设置" Style="{StaticResource Go}"/><Button Name="Cancel" DockPanel.Dock="Right" Content="返回" Margin="0,0,7,0"/></DockPanel></Grid>

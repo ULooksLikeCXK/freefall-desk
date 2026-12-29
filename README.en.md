@@ -52,17 +52,23 @@ Leave the default local command provider selected. None of these examples requir
 | Task input and app selection | Dark theme |
 | :---: | :---: |
 | ![Light panel targeting Notepad in dry-run mode](docs/images/home.png) | ![Dark panel with built-in Chinese commands](docs/images/dark.png) |
-| **Five-step offline demo** | **Provider, timeout and history settings** |
+| **Five-step offline demo** | **Provider and general settings** |
 | ![Completed demo on a simulated desktop](docs/images/demo.png) | ![Provider settings with an empty API key field](docs/images/settings.png) |
 
 Dictation uses Windows speech recognition and prefers the Simplified Chinese speech pack. You can edit the transcript before pressing `Enter` to submit. Use `Shift + Enter` for a new line. The history panel lets you inspect previous steps or reuse a prompt.
+
+## Preferences and notes
+
+At the bottom of the settings page you can tell the model about your habits. **Global preferences** (up to 5 lines) are supplied with every target app; **per-app notes** are supplied only when that app is the shared target. Write one note per line, up to 200 characters each. App notes come first and share a cap of 5 lines per app with the global preferences. Notes reach the model as “the user’s preferences” and never change the safety rules: sends, deletes, payments and credential confirmations still apply. Notes are attached only when a target app is selected; whole-screen runs carry none, because the Windows core does not report the frontmost app.
+
+![Preferences and notes in the settings page](docs/images/notes.png)
 
 ## Models and privacy
 
 - **Built-in commands** include `输入 你好` (type “你好”), `向上滚动` / `向下滚动` (scroll up or down), `上一个标签页` / `下一个标签页` (previous or next tab), `放大` / `缩小` (zoom in or out), `撤销` (undo), `全选` (select all) and `查找` (find). Keep the space after `输入` when replacing the sample text.
 - **Free-form tasks** require a vision-capable model. Open the gear menu, choose OpenRouter, OpenAI, Anthropic, Google Gemini, Ollama, LM Studio or a custom OpenAI-compatible endpoint, and enter the model ID and any required credentials or URL. Start local servers and load the model first. Saving a new provider replaces the previous configuration.
 - **Before sharing**, check the destination in the confirmation dialog. A remote provider may receive your task text and selected screen content and may charge for requests, including dry runs and guidance. Keep passwords and API keys out of prompts.
-- **Local storage** lives in `%LOCALAPPDATA%\FreefallDesktop`. Windows DPAPI protects `settings.dat` and optional `history.dat` under your Windows account. History stays in memory by default. Enabling persistence keeps up to 30 tasks. Turning it off deletes saved history. Keep the local service’s `session` directory out of bug reports.
+- **Local storage** lives in `%LOCALAPPDATA%\FreefallDesktop`. Windows DPAPI protects `settings.dat` and optional `history.dat` under your Windows account. Preferences are written to `session\.freefall\app-notes.json` for the local core to read; only your Windows account can access that folder. History stays in memory by default. Enabling persistence keeps up to 30 tasks. Turning it off deletes saved history. Keep the local service’s `session` directory out of bug reports.
 
 ## Development and testing
 

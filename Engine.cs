@@ -11,11 +11,17 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Globalization;
 
 public class Prefs {
     public int Vendor, Timeout=60;
     public string Model="", Url="", Key="";
     public bool Dark, Remember;
+    public string Notes="";
+    public Dictionary<string,string> AppNotes=new Dictionary<string,string>();
+    public const int NoteLineMax=200, NoteLinesMax=5, NoteAppsMax=10;
     public static readonly string[] Names={"本地快捷指令（免密钥）","OpenRouter","OpenAI","Anthropic","Google Gemini","Ollama","LM Studio","自定义 OpenAI 兼容接口"};
     public static readonly string[] Ids={"openai","openrouter","openai","anthropic","gemini","ollama","lmstudio","openai-compatible"};
     public static readonly string[] Endpoints={"http://127.0.0.1:1/v1","https://openrouter.ai/api/v1","https://api.openai.com/v1","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta","http://localhost:11434/v1","http://localhost:1234/v1","http://127.0.0.1:8000/v1"};
@@ -23,12 +29,41 @@ public class Prefs {
     public string Endpoint(){return Vendor>=5?Url:Endpoints[Vendor];}
     public string Validate(){
         if(Vendor<0||Vendor>=Names.Length||!Limits.Contains(Timeout)) return "请重新选择服务和任务时限。";
-        if(Vendor==0) return null;
-        if(!Regex.IsMatch(Model??"",@"^[\p{L}0-9][\p{L}0-9_./:@+\-]{0,159}$")) return "请填写有效的模型 ID，例如服务商提供的视觉模型名称。";
-        if(Vendor<5 && String.IsNullOrWhiteSpace(Key)) return "请填写这个服务的 API Key。";
-        if((Key??"").Any(Char.IsWhiteSpace)) return "密钥中不能有空格或换行。";
-        Uri u;
-        if(!Uri.TryCreate(Endpoint(),UriKind.Absolute,out u)||u.UserInfo!=""||u.Query!=""||u.Fragment!=""||Endpoint().Contains("\\")||Endpoint().Any(Char.IsWhiteSpace)||!(u.Scheme=="https" || (u.Scheme=="http" && (u.Host=="localhost"||u.Host=="127.0.0.1"||u.Host=="[::1]")))) return "接口需要使用 HTTPS 或本机 HTTP 地址，且不能含账号、参数或片段。";
+        if(Vendor!=0){
+            if(!Regex.IsMatch(Model??"",@"^[\p{L}0-9][\p{L}0-9_./:@+\-]{0,159}$")) return "请填写有效的模型 ID，例如服务商提供的视觉模型名称。";
+            if(Vendor<5 && String.IsNullOrWhiteSpace(Key)) return "请填写这个服务的 API Key。";
+            if((Key??"").Any(Char.IsWhiteSpace)) return "密钥中不能有空格或换行。";
+            Uri u;
+            if(!Uri.TryCreate(Endpoint(),UriKind.Absolute,out u)||u.UserInfo!=""||u.Query!=""||u.Fragment!=""||Endpoint().Contains("\\")||Endpoint().Any(Char.IsWhiteSpace)||!(u.Scheme=="https" || (u.Scheme=="http" && (u.Host=="localhost"||u.Host=="127.0.0.1"||u.Host=="[::1]")))) return "接口需要使用 HTTPS 或本机 HTTP 地址，且不能含账号、参数或片段。";
+        }
+        return NotesError();
+    }
+    // 备注里每行一条提示；brain 只接受可打印的单行文本，这里先清理再计数。
+    public static List<string> NoteLines(string text){
+        var lines=new List<string>();
+        if(String.IsNullOrEmpty(text))return lines;
+        foreach(string raw in text.Split('\n')){
+            var b=new StringBuilder();
+            foreach(char c in raw){if(c=='\t'){b.Append(' ');continue;}if(!Char.IsControl(c)&&Char.GetUnicodeCategory(c)!=UnicodeCategory.Format)b.Append(c);}
+            string line=b.ToString().Trim();
+            if(line!="")lines.Add(line);
+        }
+        return lines;
+    }
+    string NotesError(){
+        var g=NoteLines(Notes);
+        if(g.Count>NoteLinesMax) return "全局偏好最多 "+NoteLinesMax+" 条，每行一条。";
+        if(g.Any(l=>l.Length>NoteLineMax)) return "全局偏好有一条超过 "+NoteLineMax+" 字，请精简后再保存。";
+        int apps=0;
+        if(AppNotes!=null)foreach(var kv in AppNotes){
+            var lines=NoteLines(kv.Value);if(lines.Count==0)continue;
+            string name=(kv.Key??"").Trim();
+            if(name==""||name.Length>256) return "有一个应用备注缺少有效的应用名称。";
+            if(lines.Count>NoteLinesMax) return "「"+name+"」的备注最多 "+NoteLinesMax+" 条，每行一条。";
+            if(lines.Any(l=>l.Length>NoteLineMax)) return "「"+name+"」有一条备注超过 "+NoteLineMax+" 字，请精简后再保存。";
+            apps++;
+        }
+        if(apps>NoteAppsMax) return "最多为 "+NoteAppsMax+" 个应用保存备注。";
         return null;
     }
     public static string Guide(string text){
@@ -51,6 +86,59 @@ static class Store {
     public static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FreefallDesktop");
     public static T Read<T>(string name) where T:new(){string p=Path.Combine(Root,name); if(!File.Exists(p))return new T();return new JavaScriptSerializer().Deserialize<T>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(p),null,DataProtectionScope.CurrentUser)));}
     public static void Write(string name,object obj){Directory.CreateDirectory(Root);string dst=Path.Combine(Root,name),tmp=dst+".tmp";var bytes=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(obj)); File.WriteAllBytes(tmp,ProtectedData.Protect(bytes,null,DataProtectionScope.CurrentUser)); if(File.Exists(dst))File.Replace(tmp,dst,null);else File.Move(tmp,dst);}
+}
+// The brain reads per-app notes from its data folder (~/.freefall/app-notes.json)
+// on every turn and never changes safety rules because of them. Freefall Desk
+// points HOME there, so the file lives in the session folder; it is rewritten
+// before each real task with the notes for that run's target app.
+static class NoteStore {
+    public static string PathOf(){return Path.Combine(Store.Root,"session",".freefall","app-notes.json");}
+    static string KeyFor(Dictionary<string,string> map,string name){
+        foreach(string k in map.Keys)if(String.Equals((k??"").Trim(),name,StringComparison.OrdinalIgnoreCase))return k;
+        return null;
+    }
+    public static void Apply(Prefs cfg,string target){
+        var global=Prefs.NoteLines(cfg.Notes);
+        var apps=new Dictionary<string,List<string>>();
+        string t=(target??"").Trim();
+        if(t!=""){
+            string key=cfg.AppNotes==null?null:KeyFor(cfg.AppNotes,t);
+            var lines=key==null?new List<string>():Prefs.NoteLines(cfg.AppNotes[key]);
+            lines.AddRange(global); // app-specific notes first; global preferences fill the rest of the 5-line cap
+            if(lines.Count>Prefs.NoteLinesMax)lines=lines.Take(Prefs.NoteLinesMax).ToList();
+            if(lines.Count>0)apps[t]=lines;
+        }
+        if(cfg.AppNotes!=null)foreach(var kv in cfg.AppNotes){
+            string name=(kv.Key??"").Trim();
+            if(name==""||String.Equals(name,t,StringComparison.OrdinalIgnoreCase))continue;
+            var lines=Prefs.NoteLines(kv.Value);
+            if(lines.Count==0)continue;
+            if(apps.Count>=Prefs.NoteAppsMax)break;
+            apps[name]=lines.Take(Prefs.NoteLinesMax).ToList();
+        }
+        string file=PathOf();
+        if(apps.Count==0){if(File.Exists(file))File.Delete(file);return;}
+        EnsurePrivateDir(Path.GetDirectoryName(file));
+        string json=new JavaScriptSerializer().Serialize(new Dictionary<string,object>{{"version",1},{"apps",apps}});
+        string tmp=file+".tmp";
+        File.WriteAllText(tmp,json,new UTF8Encoding(false));
+        if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
+    }
+    // The brain refuses a data folder other accounts may write to and creates it
+    // with a protected ACL (owner, SYSTEM, Administrators only). Mirror that when
+    // the file has to be written before the brain has ever run.
+    static void EnsurePrivateDir(string dir){
+        if(Directory.Exists(dir))return;
+        Directory.CreateDirectory(dir);
+        try{
+            var sec=new DirectorySecurity();
+            sec.SetAccessRuleProtection(true,false);
+            var inherit=InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit;
+            foreach(var sid in new[]{new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null),new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null),WindowsIdentity.GetCurrent().User})
+                sec.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.FullControl,inherit,PropagationFlags.None,AccessControlType.Allow));
+            new DirectoryInfo(dir).SetAccessControl(sec);
+        }catch{try{Directory.Delete(dir,false);}catch{}throw;}
+    }
 }
 // Only processes launched for this task belong to this job. Closing it also cleans up after a GUI crash.
 sealed class Lifetime:IDisposable {
@@ -127,6 +215,7 @@ sealed class Engine {
         Func<string,string> clean=s=>String.IsNullOrEmpty(key)?s:s.Replace(key,"[已隐藏]");
         int port=Port();ws="ws://127.0.0.1:"+port+"/v1/session";owner=Token();
         Directory.CreateDirectory(work);var file=Path.Combine(work,"desktop.toml");
+        if(!demo)try{NoteStore.Apply(cfg,target);}catch(Exception e){show("未能写入偏好备注，本次任务不附带："+Short(e.Message),-1);}
         // Empty key lists prevent the engine from falling back to unrelated account keys in the registry.
         File.WriteAllText(file,"max_seconds = "+cfg.Timeout+"\nlog_sessions = false\n[key_envs]\n"+(id=="lmstudio"?"openai-compatible":id)+" = "+(String.IsNullOrEmpty(key)?"[]":"[\"FFDESK_MODEL_KEY\"]")+"\n",Utf);
         var sw=Stopwatch.StartNew();

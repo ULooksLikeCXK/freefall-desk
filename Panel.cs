@@ -25,7 +25,10 @@ class PanelApp {
     SpeechRecognitionEngine speech;
     Prefs prefs=new Prefs();
     List<Record> history=new List<Record>();
-    List<string> targets=new List<string>();
+    List<string> targets=new List<string>(),targetNames=new List<string>(),noteTargets=new List<string>(),noteNames=new List<string>();
+    Dictionary<string,string> notes=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+    string noteCurrent;
+    bool loadingNotes;
     List<string> lines=new List<string>();
     DispatcherTimer timer=new DispatcherTimer();
     Stopwatch watch=new Stopwatch();
@@ -88,6 +91,9 @@ class PanelApp {
         C("Vendor").ItemsSource=Prefs.Names;C("Theme").ItemsSource=new[]{"浅色","深色"};C("Limit").ItemsSource=Prefs.Limits.Select(v=>v+" 秒").ToArray();
         C("Vendor").SelectionChanged+=(s,e)=>{if(!preparing)Vendor();};
         X("Address").TextChanged+=(s,e)=>{if(!preparing){Get<PasswordBox>("Secret").Clear();T("KeyLabel").Text="API Key（地址已变更，请重新填写）";}};
+        X("GlobalNotes").TextChanged+=(s,e)=>Show("GlobalPrompt",X("GlobalNotes").Text=="");
+        X("AppNote").TextChanged+=(s,e)=>Show("AppNotePrompt",X("AppNote").Text=="");
+        C("NoteApp").SelectionChanged+=(s,e)=>{if(!loadingNotes)PickNote();};
         Refresh(false);Theme(prefs.Dark);ModelLabel();
         timer.Interval=TimeSpan.FromMilliseconds(220);timer.Tick+=(s,e)=>Clock();
         if(test)return;
@@ -117,22 +123,39 @@ class PanelApp {
     }
     void Refresh(bool keep){
         var box=C("Target");string prev=keep&&box.SelectedIndex>=0?targets[box.SelectedIndex]:"notepad";
-        targets=new List<string>{"notepad","CalculatorApp","explorer","SystemSettings"};var names=new List<string>{"记事本   ·   notepad","计算器   ·   CalculatorApp","文件资源管理器   ·   explorer","Windows 设置   ·   SystemSettings"};
+        targets=new List<string>{"notepad","CalculatorApp","explorer","SystemSettings"};targetNames=new List<string>{"记事本   ·   notepad","计算器   ·   CalculatorApp","文件资源管理器   ·   explorer","Windows 设置   ·   SystemSettings"};
         if(!testing){var list=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);foreach(var p in Process.GetProcesses())using(p)try{if(p.MainWindowHandle!=IntPtr.Zero)list.Add(p.ProcessName);}catch{}
-            foreach(string n in list)if(!targets.Contains(n,StringComparer.OrdinalIgnoreCase)&&!new[]{"FreefallDesktop","ApplicationFrameHost","WindowsTerminal"}.Contains(n,StringComparer.OrdinalIgnoreCase)){targets.Add(n);names.Add(n);}}
-        targets.Add("");names.Add("整个主屏幕（预演或引导）");box.ItemsSource=names;box.SelectedIndex=Math.Max(0,targets.IndexOf(prev));
+            foreach(string n in list)if(!targets.Contains(n,StringComparer.OrdinalIgnoreCase)&&!new[]{"FreefallDesktop","ApplicationFrameHost","WindowsTerminal"}.Contains(n,StringComparer.OrdinalIgnoreCase)){targets.Add(n);targetNames.Add(n);}}
+        targets.Add("");targetNames.Add("整个主屏幕（预演或引导）");box.ItemsSource=targetNames;box.SelectedIndex=Math.Max(0,targets.IndexOf(prev));
     }
     void Fill(string text){X("Task").Text=text;X("Task").Focus();X("Task").CaretIndex=text.Length;}
     void Page(string name,string title){EndSpeech();foreach(string p in new[]{"Main","Prefs","Past"})Show(p,p==name);T("Heading").Text=title;Show("Settings",name=="Main");Show("History",name=="Main");}
     void Home(){Get<PasswordBox>("Secret").Clear();Page("Main","Freefall Desk");if(engine==null)X("Task").Focus();}
     void ModelLabel(){T("ModelLabel").Text=prefs.Vendor==0?"本地指令   ·   设置模型  ›":Prefs.Names[prefs.Vendor]+"  ·  "+prefs.Model;B("Model").ToolTip=prefs.Vendor==0?"无需密钥。配置模型后可执行自然语言任务。":prefs.Model+"  ·  "+prefs.Endpoint();}
-    void Settings(){if(engine!=null)return;Page("Prefs","设置");preparing=true;C("Vendor").SelectedIndex=prefs.Vendor;C("Limit").SelectedIndex=Array.IndexOf(Prefs.Limits,prefs.Timeout);C("Theme").SelectedIndex=prefs.Dark?1:0;Get<CheckBox>("Keep").IsChecked=prefs.Remember;preparing=false;Vendor();}
+    void Settings(){if(engine!=null)return;Page("Prefs","设置");preparing=true;C("Vendor").SelectedIndex=prefs.Vendor;C("Limit").SelectedIndex=Array.IndexOf(Prefs.Limits,prefs.Timeout);C("Theme").SelectedIndex=prefs.Dark?1:0;Get<CheckBox>("Keep").IsChecked=prefs.Remember;preparing=false;Vendor();LoadNotes();}
+    void LoadNotes(){
+        notes=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        if(prefs.AppNotes!=null)foreach(var kv in prefs.AppNotes)if(!String.IsNullOrWhiteSpace(kv.Key))notes[kv.Key.Trim()]=kv.Value??"";
+        X("GlobalNotes").Text=prefs.Notes??"";
+        noteTargets=new List<string>();noteNames=new List<string>();
+        for(int i=0;i<targets.Count;i++){if(targets[i]=="")continue;noteTargets.Add(targets[i]);noteNames.Add(targetNames[i]);}
+        foreach(string key in notes.Keys)if(!noteTargets.Contains(key,StringComparer.OrdinalIgnoreCase)){noteTargets.Add(key);noteNames.Add(key);}
+        noteCurrent=null;loadingNotes=true;C("NoteApp").ItemsSource=noteNames;C("NoteApp").SelectedIndex=-1;loadingNotes=false;
+        if(noteTargets.Count>0)C("NoteApp").SelectedIndex=0;
+    }
+    void PickNote(){
+        int i=C("NoteApp").SelectedIndex;if(i<0)return;
+        if(noteCurrent!=null)notes[noteCurrent]=X("AppNote").Text;
+        noteCurrent=noteTargets[i];string text;notes.TryGetValue(noteCurrent,out text);X("AppNote").Text=text??"";
+    }
     void Vendor(){int i=C("Vendor").SelectedIndex;if(i<0)return;preparing=true;bool same=i==prefs.Vendor;
         Show("AI",i!=0);Show("AddressBox",i>=5);X("ModelId").Text=same?prefs.Model:"";X("Address").Text=same?prefs.Url:Prefs.Endpoints[i];
         Get<PasswordBox>("Secret").Password=same?prefs.Key:"";T("KeyLabel").Text="API Key"+(i>=5?"（可选）":"")+(same&&prefs.Key!=""?"  ·  已加密保存":"");
         T("ProviderNote").Text=i==0?"试试「输入 你好」「向上滚动」或「向下滚动」。切换标签页、放大、缩小、撤销、全选和查找涉及组合键，仅供预演或引导。":(i<5?"接收地址  "+Prefs.Endpoints[i]+"\n":"")+"任务文字和所选画面可能发给模型，服务商可能收费。切换服务并保存会替换当前配置。";preparing=false;
     }
-    void Save(){int i=C("Vendor").SelectedIndex;var p=new Prefs{Vendor=i,Model=i==0?"":X("ModelId").Text.Trim(),Url=i>=5?X("Address").Text.Trim().TrimEnd('/'):"",Key=i==0?"":Get<PasswordBox>("Secret").Password.Trim(),Timeout=Prefs.Limits[C("Limit").SelectedIndex],Dark=C("Theme").SelectedIndex==1,Remember=Get<CheckBox>("Keep").IsChecked==true};
+    void Save(){int i=C("Vendor").SelectedIndex;if(noteCurrent!=null)notes[noteCurrent]=X("AppNote").Text;
+        var cleaned=new Dictionary<string,string>();foreach(var kv in notes)if(!String.IsNullOrWhiteSpace(kv.Key)&&Prefs.NoteLines(kv.Value).Count>0)cleaned[kv.Key.Trim()]=kv.Value;
+        var p=new Prefs{Vendor=i,Model=i==0?"":X("ModelId").Text.Trim(),Url=i>=5?X("Address").Text.Trim().TrimEnd('/'):"",Key=i==0?"":Get<PasswordBox>("Secret").Password.Trim(),Timeout=Prefs.Limits[C("Limit").SelectedIndex],Dark=C("Theme").SelectedIndex==1,Remember=Get<CheckBox>("Keep").IsChecked==true,Notes=X("GlobalNotes").Text,AppNotes=cleaned};
         if(p.Validate()!=null){Message(p.Validate());return;}
         if(!p.Remember&&prefs.Remember&&history.Count>0&&!Confirm("关闭历史记录","将删除已保存的任务记录，确定继续吗？"))return;
         try{if(!p.Remember){File.Delete(Path.Combine(Store.Root,"history.dat"));if(prefs.Remember)history.Clear();}else Store.Write("history.dat",history);Store.Write("settings.dat",p);}catch(Exception ex){Message("未能保存设置。\n"+ex.Message);return;}
@@ -190,5 +213,5 @@ class PanelApp {
             fill.Click+=(s,e)=>{Home();if(r.Demo){Run(true);return;}Mode(0);int i=targets.IndexOf(r.Scope.Split(' ')[0]);if(i>=0)C("Target").SelectedIndex=i;Fill(r.Text);};}
     }
     void Snapshot(string file){var surface=Get<Border>("Surface");var size=new Size(win.Width-20,win.Height-20);surface.Margin=new Thickness(0);surface.Measure(size);surface.Arrange(new Rect(size));surface.UpdateLayout();var bmp=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);bmp.Render(surface);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));using(var fs=File.Create(Path.Combine(Store.Root,file+".png")))enc.Save(fs);}
-    void Preview(){Directory.CreateDirectory(Store.Root);T("Hotkey").Text="Ctrl + Alt + F  唤起";Snapshot("Home");Settings();Snapshot("Local");C("Vendor").SelectedIndex=7;Snapshot("Custom");C("Vendor").SelectedIndex=1;Snapshot("Settings");Home();Theme(true);Snapshot("Dark");Theme(false);Run(true);var limit=Stopwatch.StartNew();while(engine!=null&&limit.Elapsed.TotalSeconds<40){win.Dispatcher.Invoke(DispatcherPriority.Background,new Action(()=>{}));Thread.Sleep(25);}if(active==null||active.State!="演示完成")throw new Exception(String.Join("\n",lines));Snapshot("Demo");Past();Snapshot("History");}
+    void Preview(){Directory.CreateDirectory(Store.Root);T("Hotkey").Text="Ctrl + Alt + F  唤起";Snapshot("Home");Settings();Snapshot("Local");C("Vendor").SelectedIndex=7;Snapshot("Custom");C("Vendor").SelectedIndex=1;Snapshot("Settings");X("GlobalNotes").Text="称呼我为小陈；回复用简体中文";X("AppNote").Text="记事本里一律用简体中文署名";var prefScroll=Get<ScrollViewer>("PrefsScroll");prefScroll.ScrollToEnd();win.UpdateLayout();Snapshot("Notes");prefScroll.ScrollToTop();Home();Theme(true);Snapshot("Dark");Theme(false);Run(true);var limit=Stopwatch.StartNew();while(engine!=null&&limit.Elapsed.TotalSeconds<40){win.Dispatcher.Invoke(DispatcherPriority.Background,new Action(()=>{}));Thread.Sleep(25);}if(active==null||active.State!="演示完成")throw new Exception(String.Join("\n",lines));Snapshot("Demo");Past();Snapshot("History");}
 }
