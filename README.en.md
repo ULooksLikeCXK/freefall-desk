@@ -4,9 +4,13 @@
 
 # Freefall Desk
 
+> **Built on Freefall** · [github.com/walidboulanouar/freefall](https://github.com/walidboulanouar/freefall)
+>
+> Freefall powers the desktop automation in Freefall Desk. Thank you to [walidboulanouar](https://github.com/walidboulanouar) and everyone who contributed to Freefall. By sharing your work as open source, you made it possible for us to build a Chinese-language interface for Windows.
+
 **Preview a desktop task before you let it run.** Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd>, type or dictate a task, and choose an app. You can review the steps, run supported actions in the background, or follow the instructions yourself.
 
-Freefall Desk is an independent Windows client for [Freefall](https://github.com/walidboulanouar/freefall). Its compact C# and WPF interface takes inspiration from the macOS app. **The interface is currently in Simplified Chinese.** This guide pairs each action with its Chinese label. Install the official Windows core separately.
+Freefall Desk is an unofficial Windows client developed by the community. Its compact C# and WPF interface takes inspiration from the macOS app. **The interface is currently in Simplified Chinese.** This guide pairs each action with its Chinese label. Install the official Windows core separately.
 
 [Install](#install) · [First run](#first-run) · [Screenshots](#screenshots) · [Models and privacy](#models-and-privacy) · [Report an issue](https://github.com/ULooksLikeCXK/freefall-desk/issues)
 

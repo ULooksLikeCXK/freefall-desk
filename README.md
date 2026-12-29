@@ -4,9 +4,13 @@
 
 # Freefall Desk
 
+> **致敬开源项目 Freefall** · [github.com/walidboulanouar/freefall](https://github.com/walidboulanouar/freefall)
+>
+> Freefall Desk 的桌面自动化能力来自 Freefall。感谢 [walidboulanouar](https://github.com/walidboulanouar) 和每一位贡献者将这一出色的项目开源，让我们能在它的基础上为 Windows 用户打造中文图形界面。
+
 **把一句中文变成可以先查看、再执行的桌面操作。** 按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd> 唤起面板，输入或说出任务，选好应用，就能先看操作步骤。想自己动手时，切到「引导」就能查看提示。
 
-Freefall Desk 是 [Freefall](https://github.com/walidboulanouar/freefall) 的非官方 Windows 客户端。界面参考 macOS 版，用 C# 和 WPF 开发。当前界面为简体中文，运行时需单独安装官方 Windows 核心。
+Freefall Desk 是社区独立开发的非官方 Windows 客户端。界面参考 macOS 版，用 C# 和 WPF 开发。当前界面为简体中文，运行时需单独安装官方 Windows 核心。
 
 *An unofficial Windows GUI for Freefall with Chinese voice input, dry runs, step-by-step guidance and background actions. [Read the English guide →](README.en.md)*
 
